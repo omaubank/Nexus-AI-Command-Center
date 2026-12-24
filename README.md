@@ -8,4 +8,4 @@ Open `index.html` in a modern web browser.
 
 ## Deployment
 
-GitHub Pages deployment is configured through `.github/workflows/deploy-pages.yml`. Pushes to `main` trigger the deployment workflow.
+GitHub Pages deployment is configured through `.github/workflows/deploy-pages.yml`. The repository Pages source is set to GitHub Actions. Pushes to `main` trigger deployment.

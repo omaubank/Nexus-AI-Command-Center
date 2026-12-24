@@ -4,10 +4,13 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const scriptMatch = html.match(/<script>([\\s\\S]*?)<\\/script>/);
-assert.ok(scriptMatch, 'inline application script exists');
+const scriptStart = html.indexOf('<script>') + '<script>'.length;
+const scriptEnd = html.indexOf('</script>', scriptStart);
+assert.ok(scriptStart >= 8 && scriptEnd > scriptStart, 'inline application script exists');
+const script = html.slice(scriptStart, scriptEnd);
+
 test('application JavaScript parses', () => {
-  assert.doesNotThrow(() => new vm.Script(scriptMatch[1]));
+  assert.doesNotThrow(() => new vm.Script(script));
 });
 const requiredIds = [
   'commandDashboard','dashGoals','dashOnTrack','dashExecution','dashReviews',
@@ -16,21 +19,17 @@ const requiredIds = [
   'reminderQueue','dailyPlan','missions','saveReview','exportData','importData'
 ];
 for (const id of requiredIds) {
-  test('required UI element: ' + id, () => {
-    assert.match(html, new RegExp('id="' + id + '"'));
-  });
+  test('required UI element: ' + id, () => assert.ok(html.includes('id="' + id + '"')));
 }
 test('30 independent daily workspaces are initialized', () => {
-  assert.match(scriptMatch[1], /for\\s*\\(let d=1;d<=30;d\\+\\+\\)/);
-  assert.match(scriptMatch[1], /state\\.records\\[key\\]/);
+  assert.ok(script.includes('for(let d=1;d<=30;d++)'));
+  assert.ok(script.includes('state.records[key]'));
 });
 test('backup export and import are wired', () => {
-  assert.match(scriptMatch[1], /exportData.*?onclick/);
-  assert.match(scriptMatch[1], /importData.*?onchange/);
+  assert.ok(script.includes("$('exportData').onclick"));
+  assert.ok(script.includes("$('importData').onchange"));
 });
-test('responsive layout rules exist', () => {
-  assert.match(html, /@media/);
-});
-test('no unsupported remote AI or notification integration is implied', () => {
-  assert.doesNotMatch(scriptMatch[1], /Notification\\.requestPermission/);
+test('responsive layout rules exist', () => assert.ok(html.includes('@media')));
+test('no device notification integration is claimed by the current build', () => {
+  assert.ok(!script.includes('Notification.requestPermission'));
 });

@@ -35,7 +35,7 @@ test('ORBIT AI V2 core browser flow, persistence and backup restore', async ({ p
   expect(backupPath).toBeTruthy();
 
   await page.evaluate(() => localStorage.removeItem('nexus-life-command-center-v1'));
-  page.on('dialog', dialog => dialog.accept());
+  page.on('dialog', async dialog => { expect(dialog.message()).toContain('Backup restored successfully'); await dialog.accept(); });
   await page.locator('#importData').setInputFiles(backupPath);
   await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('nexus-life-command-center-v1')).records['1'].plan)).toBe('Day one browser QA plan');
   await expect(page.locator('#dashGoals')).toHaveText('1');
@@ -101,7 +101,7 @@ test('ORBIT AI V2 daily workspace, reviews, scorecard, themes and all six module
   const mission = page.locator('#missions .mission').filter({ hasText: 'Browser QA custom mission' });
   await expect(mission).toBeVisible();
   await mission.locator('input[type="checkbox"]').check();
-  await mission.locator('button').click();
+  await mission.locator('button').first().click();
   await expect(page.locator('#missionEditor')).toBeVisible();
   await page.locator('#editorAction').fill('Test the daily workflow');
   await page.locator('#editorResult').fill('Mission verified in Chromium');

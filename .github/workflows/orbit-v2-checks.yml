@@ -15,3 +15,11 @@ jobs:
         with:
           node-version: 22
       - run: node --test tests/orbit-smoke.test.js
+      - name: Install Playwright
+        run: |
+          npm install --no-save @playwright/test
+          npx playwright install --with-deps chromium
+      - name: Run browser acceptance tests
+        run: |
+          python3 -m http.server 4173 --directory . > /tmp/orbit-server.log 2>&1 &
+          npx playwright test tests/orbit-browser.spec.js --reporter=line

@@ -56,7 +56,8 @@ if(state.missions&&state.missions.length&&!state.records['1'].migrated){
 }
 const $=id=>document.getElementById(id),today=new Date().toISOString().slice(0,10);
 function record(){return state.records[String(state.selectedDay)]}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));if($('saveStatus'))$('saveStatus').textContent='● SAVED LOCALLY'}catch(e){if($('saveStatus'))$('saveStatus').textContent='● STORAGE FULL — EXPORT BACKUP'}render()}
+function persistOnly(){try{localStorage.setItem(KEY,JSON.stringify(state));if($('saveStatus'))$('saveStatus').textContent='● AUTO-SAVED · THIS DEVICE'}catch(e){if($('saveStatus'))$('saveStatus').textContent='● STORAGE FULL — EXPORT BACKUP'}}
+function save(){persistOnly();render()}
 function audit(type,title,detail){state.audit.unshift({date:today,day:state.selectedDay,type,title,detail});if(state.audit.length>500)state.audit.length=500}
 function render(){
  $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
@@ -85,6 +86,19 @@ function render(){
  moduleDefs.forEach(([id,name,desc])=>{const m=state.modules[id],card=document.createElement('div');card.className='modulecard';card.innerHTML='<h4>'+name+'</h4><p>'+desc+'</p><label>Desired outcome</label><input data-module="'+id+'" data-field="goal" placeholder="What outcome do you want?"><div class="modulemeta"><div><label>Measure</label><input data-module="'+id+'" data-field="metric" placeholder="e.g. sessions, hours"></div><div><label>Target</label><input data-module="'+id+'" data-field="target" placeholder="Target value"></div><div><label>Current</label><input data-module="'+id+'" data-field="current" placeholder="Current value"></div></div><label>Next action</label><textarea data-module="'+id+'" data-field="action" rows="2" placeholder="Specific next step"></textarea><label>Weekly review / adjustment</label><textarea data-module="'+id+'" data-field="review" rows="2" placeholder="What changed? What needs correction?"></textarea><button class="secondary" type="button" data-save-module="'+id+'">Save module</button>';grid.append(card);card.querySelectorAll('[data-field]').forEach(el=>{el.value=m[el.dataset.field]||''})});
 }
 $('moduleGrid').addEventListener('click',e=>{const id=e.target.dataset.saveModule;if(!id)return;const card=e.target.closest('.modulecard');card.querySelectorAll('[data-field]').forEach(el=>{state.modules[id][el.dataset.field]=el.value});audit('MODULE REVIEW',moduleDefs.find(x=>x[0]===id)[1],'Goal: '+state.modules[id].goal+' | Next action: '+state.modules[id].action+' | Weekly review: '+state.modules[id].review);save();e.target.textContent='Saved ✓';setTimeout(()=>e.target.textContent='Save module',1200)});
+let autoSaveTimer=null;
+function queueAutosave(){clearTimeout(autoSaveTimer);autoSaveTimer=setTimeout(()=>{persistOnly()},450)}
+document.addEventListener('input',e=>{
+ const el=e.target,id=el.id;
+ if(id==='dailyPlan'){record().plan=el.value;queueAutosave()}
+ else if(id==='editorAction'&&window.orbitTask){window.orbitTask.action=el.value;queueAutosave()}
+ else if(id==='editorResult'&&window.orbitTask){window.orbitTask.evidence=el.value;queueAutosave()}
+ else if(id==='reviewText'){record().review=el.value;queueAutosave()}
+ else if(id==='priority'){state.priority=el.value;queueAutosave()}
+ else if(id==='win'){state.win=el.value;queueAutosave()}
+ else if(el.dataset&&el.dataset.module&&el.dataset.field){state.modules[el.dataset.module][el.dataset.field]=el.value;queueAutosave()}
+});
+document.addEventListener('change',e=>{if(e.target.id==='reviewRating'){record().rating=Number(e.target.value);queueAutosave()}});
 $('savePlan').onclick=()=>{record().plan=$('dailyPlan').value;audit('PLAN SAVED','Day '+state.selectedDay,record().plan);save();$('savePlan').textContent='Plan saved ✓'};
 $('saveMissionRecord').onclick=()=>{const t=window.orbitTask;if(!t)return;t.action=$('editorAction').value;t.evidence=$('editorResult').value;audit('ACTION & EVIDENCE',t.text,'Action: '+t.action+' | Evidence: '+t.evidence);save();$('missionEditor').style.display='none'};
 $('addform').onsubmit=e=>{e.preventDefault();const v=$('newmission').value.trim();if(v){record().tasks.push({id:Date.now(),text:v,done:false,action:'',evidence:''});audit('TASK ADDED',v,'Added to Day '+state.selectedDay);$('newmission').value='';save()}};
@@ -95,8 +109,8 @@ const themeKey='orbit-ai-theme-v1';
 function setTheme(name){document.body.dataset.theme=name;try{localStorage.setItem(themeKey,name)}catch(e){}document.querySelectorAll('.themebtn').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===name)));if($('themeName'))$('themeName').textContent=name.toUpperCase()}
 document.querySelectorAll('.themebtn').forEach(b=>b.onclick=()=>setTheme(b.dataset.theme));
 let selectedTheme='aurora';try{selectedTheme=localStorage.getItem(themeKey)||'aurora'}catch(e){}setTheme(selectedTheme);
-$('exportData').onclick=()=>{const payload={app:'Orbit AI Personal Operating System',version:2,exportedAt:new Date().toISOString(),state,theme:document.body.dataset.theme||'aurora'};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='orbit-ai-backup-'+today+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-$('importData').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=data.state||data;if(!incoming||(!Array.isArray(incoming.missions)&&!incoming.records))throw new Error('Invalid backup');if(!confirm('Replace current Orbit AI data with this backup?'))return;state=incoming;state.records=state.records||{};for(let d=1;d<=30;d++)if(!state.records[String(d)])state.records[String(d)]={plan:'',tasks:defaults.map((t,i)=>({id:i+1,text:t,done:false,action:'',evidence:''})),review:'',rating:0};state.audit=state.audit||[];save();if(data.theme)setTheme(data.theme);alert('Backup restored successfully.')}catch(err){alert('Could not import this backup. Choose a valid Orbit AI JSON backup.')}finally{e.target.value=''}};
+$('exportData').onclick=()=>{const payload={app:'Orbit AI Personal Operating System',version:3,exportedAt:new Date().toISOString(),state,theme:document.body.dataset.theme||'aurora'};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='orbit-ai-backup-'+today+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('importData').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=data.state||data;if(!incoming||typeof incoming!=='object'||(!Array.isArray(incoming.missions)&&!incoming.records))throw new Error('Invalid backup');if(!confirm('Replace current Orbit AI data with this backup?'))return;state=incoming;state.records=state.records||{};for(let d=1;d<=30;d++)if(!state.records[String(d)])state.records[String(d)]={plan:'',tasks:defaults.map((t,i)=>({id:i+1,text:t,done:false,action:'',evidence:''})),review:'',rating:0};state.audit=state.audit||[];save();if(data.theme)setTheme(data.theme);alert('Backup restored successfully.')}catch(err){alert('Could not import this backup. Choose a valid Orbit AI JSON backup.')}finally{e.target.value=''}};
 render();
 // Progressive enhancement: add a real WebGL 3D core when the Three.js CDN is available.
 (async()=>{try{const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');const canvas=$('orb'),stage=canvas.parentElement;const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.z=5.2;const group=new THREE.Group();scene.add(group);

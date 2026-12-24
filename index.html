@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827"><title>NEXUS AI — Life Command Center</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f31;--line:#26364c;--muted:#9aabc1;--text:#edf3fb;--accent:#75d5c2;--blue:#83aaff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#1c3450 0,transparent 32%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,Arial,sans-serif}main{max-width:1100px;margin:auto;padding:28px 18px 60px}header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.16em;font-weight:700}.date{color:var(--muted)}h1{font-size:clamp(28px,5vw,42px);margin:5px 0}h2{font-size:18px;margin:0 0 14px}.sub{color:var(--muted);margin:0 0 24px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:22px 0}.card,.panel{background:linear-gradient(145deg,#17263a,#111b2b);border:1px solid var(--line);border-radius:16px;padding:18px}.metric{font-size:29px;font-weight:750;margin-top:5px}.muted{color:var(--muted);font-size:13px}.layout{display:grid;grid-template-columns:1.35fr 1fr;gap:15px}.progress{height:9px;background:#26364c;border-radius:9px;overflow:hidden;margin:12px 0}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--blue));transition:width .2s}.mission{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:11px 0}.mission:last-child{border:0}.mission input{width:18px;height:18px;accent-color:var(--accent)}.mission span{flex:1}.mission.done span{text-decoration:line-through;color:var(--muted)}button{border:0;border-radius:10px;background:var(--accent);color:#10202a;padding:10px 14px;font-weight:700;cursor:pointer}button.secondary{background:#26364c;color:var(--text)}button.danger{background:#462a35;color:#ffc1cb}.add{display:flex;gap:8px;margin-top:12px}.add input,.money input{min-width:0;width:100%;background:#0d1726;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px}.money{display:flex;gap:8px;align-items:center;margin:10px 0}.money label{width:110px;color:var(--muted);font-size:13px}.money input{flex:1}.footer{color:var(--muted);font-size:12px;margin-top:20px}@media(max-width:760px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}@media(max-width:420px){main{padding:20px 12px}.card,.panel{padding:14px}}
+</style></head>
+<body><main>
+<header><div><div class="eyebrow">NEXUS AI • PERSONAL OPERATING SYSTEM</div><h1>Life Command Center</h1><p class="sub">Thirty-day focus. Daily missions. Measurable progress.</p></div><div class="date" id="today"></div></header>
+<section class="grid">
+<div class="card"><div class="muted">30-day progress</div><div class="metric" id="days">0 / 30</div><div class="muted">days completed</div></div>
+<div class="card"><div class="muted">Missions completed</div><div class="metric" id="done">0</div><div class="muted">all-time total</div></div>
+<div class="card"><div class="muted">Today's completion</div><div class="metric" id="percent">0%</div><div class="muted">daily missions</div></div>
+<div class="card"><div class="muted">Current streak</div><div class="metric" id="streak">0</div><div class="muted">days in a row</div></div>
+</section>
+<div class="layout">
+<section class="panel"><h2>Today's missions</h2><div class="muted" id="daylabel"></div><div class="progress"><div class="bar" id="bar"></div></div><div id="missions"></div><form class="add" id="addform"><input id="newmission" maxlength="90" placeholder="Add a mission…" required><button>Add</button></form></section>
+<section class="panel"><h2>30-day journey</h2><p class="muted">Mark a day complete when you finish your most important commitments.</p><div class="progress"><div class="bar" id="daybar"></div></div><div id="calendar" style="display:grid;grid-template-columns:repeat(6,1fr);gap:7px"></div><p class="footer">Your data stays in this browser on this device.</p></section>
+</div>
+<section class="panel" style="margin-top:15px"><h2>Personal scorecard</h2><p class="muted">Set a daily priority and record one meaningful win.</p><div class="money"><label for="priority">Top priority</label><input id="priority" placeholder="What matters most today?"></div><div class="money"><label for="win">Today's win</label><input id="win" placeholder="Record your progress…"></div><button class="secondary" id="save">Save scorecard</button> <button class="danger" id="reset">Reset all data</button></section>
+<p class="footer">NEXUS AI Command Center • Version 1.0 • Built for consistent execution</p>
+</main>
+<script>
+const KEY='nexus-life-command-center-v1';
+const defaults=['Plan the day','Complete the highest-impact work','Exercise or walk','Learn something useful','Review spending and finances','Prepare tomorrow'];
+let state=JSON.parse(localStorage.getItem(KEY)||'null')||{start:new Date().toISOString().slice(0,10),missions:defaults.map((t,i)=>({id:i+1,text:t,done:false})),days:[],priority:'',win:''};
+const $=id=>document.getElementById(id), today=new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function render(){ $('today').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('daylabel').textContent='Today • '+today;
+const completed=state.missions.filter(m=>m.done).length,total=state.missions.length,pct=total?Math.round(completed/total*100):0;
+$('done').textContent=state.missions.filter(m=>m.done).length;$('percent').textContent=pct+'%';$('bar').style.width=pct+'%';
+$('missions').innerHTML='';state.missions.forEach(m=>{const row=document.createElement('label');row.className='mission'+(m.done?' done':'');const cb=document.createElement('input');cb.type='checkbox';cb.checked=m.done;cb.onchange=()=>{m.done=cb.checked;save()};const span=document.createElement('span');span.textContent=m.text;const del=document.createElement('button');del.type='button';del.className='secondary';del.textContent='×';del.setAttribute('aria-label','Delete '+m.text);del.onclick=()=>{state.missions=state.missions.filter(x=>x.id!==m.id);save()};row.append(cb,span,del);$('missions').append(row)});
+const start=new Date(state.start+'T00:00:00');let elapsed=Math.max(0,Math.floor((new Date(today+'T00:00:00')-start)/86400000));$('daylabel').textContent='Day '+Math.min(30,elapsed+1)+' of 30';$('days').textContent=state.days.length+' / 30';$('daybar').style.width=Math.min(100,state.days.length/30*100)+'%';$('calendar').innerHTML='';
+for(let i=0;i<30;i++){const d=new Date(start);d.setDate(d.getDate()+i);const key=d.toISOString().slice(0,10);const b=document.createElement('button');b.className=state.days.includes(key)?'':'secondary';b.textContent=i+1;b.title=key+(state.days.includes(key)?' completed':'');b.onclick=()=>{state.days=state.days.includes(key)?state.days.filter(x=>x!==key):[...state.days,key];save()};$('calendar').append(b)}
+let streak=0;for(let i=0;i<30;i++){const d=new Date(today+'T00:00:00');d.setDate(d.getDate()-i);if(state.days.includes(d.toISOString().slice(0,10)))streak++;else if(i>0)break}$('streak').textContent=streak;$('priority').value=state.priority;$('win').value=state.win}
+$('addform').onsubmit=e=>{e.preventDefault();const v=$('newmission').value.trim();if(v){state.missions.push({id:Date.now(),text:v,done:false});$('newmission').value='';save()}};
+$('save').onclick=()=>{state.priority=$('priority').value;state.win=$('win').value;save()};
+$('reset').onclick=()=>{if(confirm('Delete all locally saved Nexus data?')){localStorage.removeItem(KEY);location.reload()}};
+render();
+</script></body></html>

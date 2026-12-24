@@ -60,3 +60,33 @@ test('ORBIT AI V2 fits a narrow Android-sized viewport', async ({ page }) => {
   await page.locator('#calendar button').nth(14).click();
   await expect(page.locator('#daylabel')).toContainText('DAY 15 OF 30');
 });
+
+
+test('ORBIT AI V2 rejects malformed backups without overwriting existing data', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173', { waitUntil: 'domcontentloaded' });
+  await page.locator('#dailyPlan').fill('Keep this saved plan');
+  await page.locator('#savePlan').click();
+
+  page.on('dialog', async dialog => {
+    expect(dialog.type()).toBe('alert');
+    expect(dialog.message()).toContain('Could not import');
+    await dialog.accept();
+  });
+  await page.locator('#importData').setInputFiles({
+    name: 'broken-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      app: 'Orbit AI Personal Operating System',
+      version: 3,
+      state: {
+        records: { '1': { plan: 42, tasks: [] } },
+        modules: {
+          body: {}, mind: {}, career: {}, finance: {}, relationships: {}, discipline: {}
+        }
+      }
+    }))
+  });
+
+  await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('nexus-life-command-center-v1')).records['1'].plan)).toBe('Keep this saved plan');
+  await expect(page.locator('#dailyPlan')).toHaveValue('Keep this saved plan');
+});

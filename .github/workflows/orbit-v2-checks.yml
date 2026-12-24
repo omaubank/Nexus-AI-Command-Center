@@ -1,0 +1,17 @@
+name: ORBIT AI V2 checks
+on:
+  push:
+    branches:
+      - orbit-ai-v2-development
+  pull_request:
+    branches:
+      - main
+jobs:
+  smoke-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/orbit-smoke.test.js

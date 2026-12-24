@@ -134,7 +134,30 @@ function setTheme(name){document.body.dataset.theme=name;try{localStorage.setIte
 document.querySelectorAll('.themebtn').forEach(b=>b.onclick=()=>setTheme(b.dataset.theme));
 let selectedTheme='aurora';try{selectedTheme=localStorage.getItem(themeKey)||'aurora'}catch(e){}setTheme(selectedTheme);
 $('exportData').onclick=()=>{const payload={app:'Orbit AI Personal Operating System',version:3,exportedAt:new Date().toISOString(),state,theme:document.body.dataset.theme||'aurora'};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='orbit-ai-backup-'+today+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
-$('importData').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=data.state||data;if(!incoming||typeof incoming!=='object'||(!Array.isArray(incoming.missions)&&!incoming.records))throw new Error('Invalid backup');if(!confirm('Replace current Orbit AI data with this backup?'))return;state=incoming;state.records=state.records||{};for(let d=1;d<=30;d++)if(!state.records[String(d)])state.records[String(d)]={plan:'',tasks:defaults.map((t,i)=>({id:i+1,text:t,done:false,action:'',evidence:''})),review:'',rating:0};state.audit=state.audit||[];save();if(data.theme)setTheme(data.theme);alert('Backup restored successfully.')}catch(err){alert('Could not import this backup. Choose a valid Orbit AI JSON backup.')}finally{e.target.value=''}};
+function validateBackup(data){
+ if(!data||typeof data!=='object'||Array.isArray(data))return false;
+ const incoming=data.state||data;
+ if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))return false;
+ if(!incoming.records||typeof incoming.records!=='object'||Array.isArray(incoming.records))return false;
+ if(!incoming.modules||typeof incoming.modules!=='object'||Array.isArray(incoming.modules))return false;
+ if(incoming.audit!==undefined&&!Array.isArray(incoming.audit))return false;
+ if(incoming.weeklyReviews!==undefined&&(!incoming.weeklyReviews||typeof incoming.weeklyReviews!=='object'||Array.isArray(incoming.weeklyReviews)))return false;
+ if(incoming.selectedDay!==undefined&&(!Number.isInteger(incoming.selectedDay)||incoming.selectedDay<1||incoming.selectedDay>30))return false;
+ for(const [day,r] of Object.entries(incoming.records)){
+  if(!/^(?:[1-9]|[12][0-9]|30)$/.test(day)||!r||typeof r!=='object'||Array.isArray(r))return false;
+  if(r.plan!==undefined&&typeof r.plan!=='string')return false;
+  if(r.review!==undefined&&typeof r.review!=='string')return false;
+  if(r.rating!==undefined&&(!Number.isFinite(r.rating)||r.rating<0||r.rating>5))return false;
+  if(r.tasks!==undefined&&(!Array.isArray(r.tasks)||r.tasks.some(t=>!t||typeof t!=='object'||typeof t.text!=='string'||typeof t.done!=='boolean')))return false;
+ }
+ for(const id of ['body','mind','career','finance','relationships','discipline']){
+  const m=incoming.modules[id];
+  if(!m||typeof m!=='object'||Array.isArray(m))return false;
+  for(const field of ['goal','metric','target','current','action','review'])if(m[field]!==undefined&&typeof m[field]!=='string')return false;
+ }
+ return true;
+}
+$('importData').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());const incoming=data.state||data;if(!validateBackup(data))throw new Error('Invalid backup');if(!confirm('Replace current Orbit AI data with this backup?'))return;state=incoming;for(let d=1;d<=30;d++)if(!state.records[String(d)])state.records[String(d)]={plan:'',tasks:defaults.map((t,i)=>({id:i+1,text:t,done:false,action:'',evidence:''})),review:'',rating:0};state.audit=state.audit||[];save();if(data.theme)setTheme(data.theme);alert('Backup restored successfully.')}catch(err){alert('Could not import this backup. Choose a valid Orbit AI JSON backup.')}finally{e.target.value=''}};
 render();
 // Progressive enhancement: add a real WebGL 3D core when the Three.js CDN is available.
 (async()=>{try{const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');const canvas=$('orb'),stage=canvas.parentElement;const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.z=5.2;const group=new THREE.Group();scene.add(group);
